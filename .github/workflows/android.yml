@@ -18,6 +18,7 @@ jobs:
           api-level: 33
           arch: x86_64
           profile: pixel_4
+          disable-animations: true
           script: python tests/device.py
       - if: always()
         run: |

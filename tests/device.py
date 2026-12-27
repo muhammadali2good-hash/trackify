@@ -37,6 +37,16 @@ def run():
     launch()
     find('Start tracking');find('Cancel');find('Tracking off',False)
     log('Opt-in cancel OK')
+    failures=[]
+    for test in [tracking,mapping]:
+        try:test()
+        except Exception:
+            log(traceback.format_exc());image(test.__name__+'Failure')
+            failures.append(test.__name__)
+            shell('am','force-stop',pkg)
+    assert not failures,failures
+def mapping():
+    shell('am','force-stop',pkg);launch()
     w,h=map(int,re.findall(r'\d+',shell('wm','size'))[-2:])
     missing=[]
     for i,city in enumerate(['Rawalpindi','Islamabad','Taxila','Wah','Wah Cantt']):
@@ -48,12 +58,15 @@ def run():
         tap(w*.5,h*.5);find('Save pin')
         shell('input','text','Test'+str(i));find('OK')
         find('My pins');find('Test'+str(i));find('Set start')
-        tap(w*.62,h*.54);find('Route here')
-        banner=find('×',False)
+        find('Choose destination',False)
+        tap(w*.42,h*.52);find('Route here')
+        time.sleep(2);banner=find('×',False)
         if 'km' not in banner:missing.append(city)
         log(city+' '+banner);image(city+'Route');find('×')
     shell('am','force-stop',pkg);launch();find('My pins');find('Test0');find('Show on map')
     log('Saved pins survive relaunch')
+    assert not missing,missing
+def tracking():
     for perm in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','POST_NOTIFICATIONS','ACTIVITY_RECOGNITION']:
         shell('pm','grant',pkg,'android.permission.'+perm)
     adb('emu','geo','fix',73.047,33.598)
@@ -69,6 +82,10 @@ def run():
     find('Start tracking');find('Continue');time.sleep(3)
     shell('cmd','statusbar','expand-notifications');time.sleep(2)
     image('notification')
+    if not any(n['text'].lower()=='stop' for n in ui()):
+        for n in ui():
+            if 'expand' in n.get('content-desc','').lower():
+                x,y,r,b=map(int,re.findall(r'\d+',n['bounds']));tap((x+r)/2,(y+b)/2);break
     find('Stop')
     shell('cmd','statusbar','collapse');time.sleep(3)
     find('Tracking off',False);log('Notification stop OK')
@@ -78,7 +95,6 @@ def run():
     if any('deny' in n['text'].lower() or 'don’t allow' in n['text'].lower() for n in ui()):
         shell('input','keyevent','BACK')
     find('Tracking off',False);log('Precise permission denied stays off')
-    assert not missing,missing
 try:run()
 except Exception:
     log(traceback.format_exc());image('failure')
