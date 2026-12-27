@@ -44,7 +44,7 @@ def run():
     find('Start tracking');find('Cancel');find('Tracking off',False)
     log('Opt-in cancel OK')
     failures=[]
-    for test in [tracking,mapping,search]:
+    for test in [tracking,mapping,search,warnings]:
         try:
             shell('cmd','statusbar','collapse')
             test()
@@ -68,15 +68,26 @@ def mapping():
         find('My pins');find('Test'+str(i));find('Set start')
         find('Choose destination',False)
         tap(w*.42,h*.52);find('Route here')
-        time.sleep(2);banner=find('×',False)
+        time.sleep(2);banner=find('• Steps',False)
         assert 'Walk preview' in banner or 'No connected walking route' in banner
-        log(city+' '+banner);image(city+'Walking');find('×')
+        log(city+' '+banner);image(city+'Walking');find('• Steps')
+        find('Start gap',False);image(city+'Sections')
+        if i==0:
+            find('from start');image('sectionFocus')
+            find('• Steps');find('Recenter');image('recenter')
+            find('• Steps');find('Edit');find('Swap endpoints');time.sleep(2)
+            find('• Steps');find('Edit');find('Change destination');find('Choose destination',False)
+            tap(w*.45,h*.51);find('Measure road distance');time.sleep(2)
+            find('• Steps');find('Edit');find('Change start');find('Tap map • Set start',False)
+            tap(w*.55,h*.53);find('Set start');time.sleep(2);find('• Steps')
+            log('Section focus, recenter, swap, destination and start edits OK')
+        find('Clear')
         find('My pins');find('Test'+str(i));find('Set start')
         find('Choose destination',False)
         tap(w*.42,h*.52);find('Measure road distance')
-        time.sleep(2);banner=find('×',False)
-        if 'km' not in banner:missing.append(city)
-        log(city+' '+banner);image(city+'Route');find('×')
+        time.sleep(2);banner=find('• Steps',False)
+        if 'Road distance' not in banner:missing.append(city)
+        log(city+' '+banner);image(city+'Route');find('• Steps');find('Clear')
     shell('am','force-stop',pkg);launch();find('My pins');find('Test0');find('Show on map')
     log('Saved pins survive relaunch')
     find('My pins');find('Test0');find('Delete pin')
@@ -84,6 +95,19 @@ def mapping():
     assert not any(n['text']=='Test0' for n in ui())
     log('Deletion survives relaunch')
     assert not missing,missing
+def warnings():
+    shell('am','force-stop',pkg);launch()
+    w,h=device.window_size()
+    find('Explore');find('Rawalpindi')
+    tap(w*.46,h*.5);find('Route here');find('Use a recorded start?',False);image('confirmFix')
+    find('Cancel');find('Tap map',False)
+    tap(w*.46,h*.5);find('Set start')
+    for _ in range(5):find('−')
+    for _ in range(2):shell('input','swipe',w//2,h//3,w//2,int(h*.68),500)
+    tap(w*.4,h*.5);find('Route here')
+    find('No eligible segment',False);image('outside')
+    find('No eligible segment');find('Clear route')
+    log('Timestamped saved fix consent and outside-map warning OK')
 def search():
     shell('am','force-stop',pkg);launch()
     find('Explore');find('Search offline places');shell('input','text','Taxila');find('OK')

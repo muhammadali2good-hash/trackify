@@ -7,6 +7,7 @@ class Atlas extends View {
     Main m; Graph g;
     float dp,scale;int cy=33694000,cx=73064000;
     Graph.Walk route;
+    int[] highlight;
     int[] start,dest;
     ArrayList<int[]> trail=new ArrayList<>(),pins=new ArrayList<>();
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -115,5 +116,6 @@ class Atlas extends View {
         for(int[] v:pins)dot(c,v[0],v[1],0xff191919);
         if(start!=null)dot(c,start[0],start[1],0xff7657db);
         if(dest!=null)dot(c,dest[0],dest[1],0xffe45e38);
+        if(highlight!=null)dot(c,highlight[0],highlight[1],0xff1569d0);
     }
 }

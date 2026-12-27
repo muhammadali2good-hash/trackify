@@ -19,6 +19,8 @@ public class Probe {
                 offset=Math.max(offset,Math.max(path.start.offset,path.end.offset));
                 total++;
                 double length=path.length;
+                double totalLegs=0; for(Preview.Leg leg:Preview.legs(g,path)){if(Math.abs(leg.along-totalLegs)>.01)throw new AssertionError();totalLegs+=leg.length;}
+                if(Math.abs(totalLegs-length)>.01)throw new AssertionError("Section distances");
                 if(length>2000)longRoutes++;
                 worst=Math.max(worst,length);
             }

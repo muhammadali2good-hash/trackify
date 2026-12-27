@@ -15,6 +15,10 @@ class Walking {
     public static void main(String[] args)throws Exception{
         Graph g=line(8);
         Graph.Walk w=g.walk(100,11000,200,15000);
+        check(Preview.legs(g,w).get(0).heading.equals("East"));
+        check(Preview.legs(g,g.walk(0,1000,0,1000)).isEmpty());
+        check(new Preview.Leg(0,0,1000,0,111,0).heading.equals("North"));
+        check(new Preview.Leg(0,0,0,-1000,92,0).heading.equals("West"));
         check(w!=null&&w.via.length==0&&Math.abs(w.length-370)<.01);
         check(w.start.x==11000&&w.start.y==0&&w.end.x==15000&&w.end.y==0);
         check(Math.abs(w.start.offset-11.12)<.01&&Math.abs(w.end.offset-22.24)<.01);

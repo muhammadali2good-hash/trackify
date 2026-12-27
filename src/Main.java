@@ -19,6 +19,10 @@ public class Main extends Activity {
     TextView stats,state,record,routeInfo;
     String shown=Db.day();boolean today=true;
     int generation;
+    boolean walking;
+    long lastFix;
+    String summary="";
+    List<Preview.Leg> legs=Collections.emptyList();
     long revision=-1;String loaded="";
     int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     GradientDrawable glass(int color,int radius){
@@ -79,7 +83,7 @@ public class Main extends Activity {
         }
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.CENTER_VERTICAL);cp.rightMargin=dp(10);frame.addView(controls,cp);
         routeInfo=label("Opening offline map…",13,Color.BLACK);routeInfo.setBackground(glass(0xedffffff,16));routeInfo.setPadding(dp(10),dp(8),dp(10),dp(8));
-        routeInfo.setOnClickListener(v->clearRoute());
+        routeInfo.setOnClickListener(v->routeMenu());
         FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);rp.topMargin=dp(10);frame.addView(routeInfo,rp);
         TextView credit=label("© OpenStreetMap contributors  •  ODbL",11,Color.BLACK);credit.setBackgroundColor(0xeaffffff);
         credit.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Map data © OpenStreetMap contributors. Open Database License 1.0.\nwww.openstreetmap.org/copyright\nDatabase in assets/region.bin. Routes are estimates. Check access locally.").show());
@@ -91,9 +95,18 @@ public class Main extends Activity {
         worker.execute(()->{
             try{
                 if(graph==null)graph=new Graph(getAssets().open("region.bin"));
-                runOnUiThread(()->{map.g=graph;map.invalidate();routeInfo.setText("Tap map to pin or route");});
+                runOnUiThread(()->{if(isDestroyed())return;
+                    map.g=graph;map.invalidate();
+                    if(b!=null&&b.getIntArray("start")!=null){
+                        start(b.getIntArray("start"));
+                        if(b.getIntArray("dest")!=null)route(b.getIntArray("dest"),b.getBoolean("foot"));
+                    }else if(map.start==null)routeInfo.setText("Tap map to pin or route");});
             }catch(Exception|OutOfMemoryError e){runOnUiThread(()->routeInfo.setText("Offline map unavailable"));}
         });
+    }
+    protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putIntArray("start",map.start);out.putIntArray("dest",map.dest);out.putBoolean("foot",walking);
     }
     void zoom(float f){map.magnify(f,map.getWidth()/2,map.getHeight()/2);}
     void locate(){
@@ -131,13 +144,13 @@ public class Main extends Activity {
         int steps=0;double distance=0;
         try(Cursor c=query("SELECT total FROM steps WHERE day=?",shown)){if(c.moveToFirst())steps=c.getInt(0);}
         int old=map.trail.size();map.trail.clear();
-        try(Cursor c=query("SELECT y,x,linked,metres FROM path WHERE day=? ORDER BY rowid",shown)){
-            while(c.moveToNext()){map.trail.add(new int[]{c.getInt(0),c.getInt(1),c.getInt(2)});distance+=c.getDouble(3);}
+        try(Cursor c=query("SELECT y,x,linked,metres,time FROM path WHERE day=? ORDER BY rowid",shown)){
+            while(c.moveToNext()){map.trail.add(new int[]{c.getInt(0),c.getInt(1),c.getInt(2)});distance+=c.getDouble(3);lastFix=c.getLong(4);}
         }
         map.pins.clear();
         try(Cursor c=query("SELECT y,x FROM pins")){while(c.moveToNext())map.pins.add(new int[]{c.getInt(0),c.getInt(1)});}
         stats.setText(String.format(Locale.US,"%.2f km    •    %,d steps",distance/1000,steps));
-        if(old==0&&!map.trail.isEmpty()&&map.dest==null)locate();
+        if(old==0&&!map.trail.isEmpty()&&map.start==null)locate();
         map.invalidate();
     }
     void insights(){
@@ -178,7 +191,7 @@ public class Main extends Activity {
         choose("My pins",names.toArray(new String[0]),i->{
             int[] p=coords.get(i);map.focus(p[0],p[1]);
             choose(names.get(i),new String[]{"Show on map","Set start","Route here • Walking preview","Measure road distance","Delete pin"},k->{
-                if(k==1)start(p);if(k==2||k==3)route(p,k==2);
+                if(k==1)selectedStart(p);if(k==2||k==3)route(p,k==2);
                 if(k==4){db.getWritableDatabase().delete("pins","rowid=?",new String[]{""+p[2]});revision=-1;refresh();}
             });
         });
@@ -187,26 +200,93 @@ public class Main extends Activity {
         int[] p={y,x};
         choose(String.format(Locale.US,"%.5f, %.5f",y/1e6,x/1e6),new String[]{"Save pin","Set start","Route here • Walking preview","Measure road distance","Clear route"},i->{
             if(i==0)input("Name this pin",s->{db.getWritableDatabase().execSQL("INSERT INTO pins VALUES(?,?,?)",new Object[]{s,y,x});revision=-1;refresh();});
-            if(i==1)start(p);if(i==2||i==3)route(p,i==2);if(i==4)clearRoute();
+            if(i==1)selectedStart(p);if(i==2||i==3)route(p,i==2);if(i==4)clearRoute();
         });
     }
-    void clearRoute(){generation++;map.start=map.dest=null;map.route=null;map.invalidate();routeInfo.setText("Tap map to pin or route");}
-    void start(int[] p){clearRoute();map.start=p;routeInfo.setText("Choose destination  ×");}
+    void clearRoute(){
+        generation++;pending=null;routeInfo.setTextColor(Color.BLACK);map.start=map.dest=map.highlight=null;map.route=null;
+        legs=Collections.emptyList();map.invalidate();routeInfo.setText("Tap map to pin or route");
+    }
+    void start(int[] p){clearRoute();map.start=p;routeInfo.setText("Choose destination  •  Options");}
+    void routeMenu(){
+        if(map.start==null){explore();return;}
+        if(map.dest==null){
+            choose("Choose destination",new String[]{"Show start","Search places","My pins","Clear route"},i->{
+                if(i==0)map.focus(map.start[0],map.start[1]);
+                if(i==1)explore();if(i==2)pins();if(i==3)clearRoute();
+            });return;
+        }
+        if(map.route==null){
+            choose(summary,new String[]{"Show start","Show destination","Change destination","Clear route"},i->{
+                if(i==0)map.focus(map.start[0],map.start[1]);
+                if(i==1)map.focus(map.dest[0],map.dest[1]);
+                if(i==2)start(map.start);if(i==3)clearRoute();
+            });return;
+        }
+        String[] rows=new String[legs.size()+2];
+        rows[0]="Start gap  •  "+Preview.distance(map.route.start.offset);
+        for(int i=0;i<legs.size();i++)rows[i+1]=(i+1)+".  "+legs.get(i).label();
+        rows[rows.length-1]="Destination gap  •  "+Preview.distance(map.route.end.offset);
+        new AlertDialog.Builder(this).setTitle(summary+"\nMap shape only. Gaps excluded.")
+            .setItems(rows,(d,i)->{
+                if(i==0)map.highlight=map.start;
+                else if(i==rows.length-1)map.highlight=map.dest;
+                else {Preview.Leg leg=legs.get(i-1);map.highlight=new int[]{leg.y,leg.x};}
+                map.focus(map.highlight[0],map.highlight[1]);
+            }).setNegativeButton("Clear", (d,i)->clearRoute())
+            .setNeutralButton("Recenter",(d,i)->{map.highlight=null;map.fit();})
+            .setPositiveButton("Edit",(d,i)->editRoute()).show();
+    }
+    void editRoute(){
+        choose("Edit preview",new String[]{"Swap endpoints","Change start","Change destination",
+              walking?"Measure road distance":"Walking preview","Show start","Show destination"},i->{
+            int[] s=map.start,t=map.dest;
+            if(i==0){start(t);route(s,walking);}
+            if(i==1){clearRoute();pending=t;routeInfo.setText("Tap map • Set start");}
+            if(i==2)start(s);
+            if(i==3)route(t,!walking);
+            if(i==4)map.focus(s[0],s[1]);
+            if(i==5)map.focus(t[0],t[1]);
+        });
+    }
+    int[] pending;
+    void selectedStart(int[] p){
+        int[] end=pending;start(p);if(end!=null)route(end,walking);
+    }
     void route(int[] p,boolean foot){
         if(map.g==null){toast("Map unavailable");return;}
         if(map.start==null){
             if(map.trail.isEmpty()){toast("Set a start point first");return;}
-            map.start=map.trail.get(map.trail.size()-1);
+            int[] fix=map.trail.get(map.trail.size()-1);
+            String stamp=android.text.format.DateFormat.format("dd MMM yyyy, HH:mm",lastFix).toString();
+            new AlertDialog.Builder(this).setTitle("Use a recorded start?")
+                .setMessage("Last saved fix on "+stamp+". Your position may have changed.")
+                .setPositiveButton("Use saved fix",(d,i)->{start(fix);route(p,foot);})
+                .setNegativeButton("Cancel",null).show();return;
         }
-        int[] s=map.start;int token=++generation;map.dest=p;map.route=null;map.invalidate();routeInfo.setText("Finding path…  ×");
+        walking=foot;pending=map.highlight=null;
+        int[] s=map.start;int token=++generation;map.dest=p;map.route=null;map.invalidate();
+        summary="Finding path…";routeInfo.setText(summary);
         worker.execute(()->{
             Graph.Walk path=graph.plan(s[0],s[1],p[0],p[1],foot);
-            double sum=path==null?0:path.length;
-            boolean detour=sum>Math.max(2000,4*Graph.metres(s[0],s[1],p[0],p[1]));
-            String message=path==null?(foot?"No connected walking route  ×":"No connected roads nearby  ×"):
-                String.format(Locale.US,"%s • %s%.2f km  ×\nOffsets %d m / %d m • %s",foot?"Walk preview":"Road distance",
-                detour?"Long detour • ":"",sum/1000,Math.round(path.start.offset),Math.round(path.end.offset),foot?"Check access":"No navigation");
-            runOnUiThread(()->{if(token==generation){map.route=path;if(path!=null)map.fit();routeInfo.setText(message);}});
+            List<Preview.Leg> sections=path==null?Collections.emptyList():Preview.legs(graph,path);
+            String message;
+            if(path==null){
+                boolean outside=graph.matches(s[0],s[1],foot).isEmpty()||graph.matches(p[0],p[1],foot).isEmpty();
+                message=outside?"No eligible segment within 500 m":foot?"No connected walking route":"No connected road measurement";
+                message+="\nTry another point • Options";
+            }else{
+                boolean detour=path.length>Math.max(2000,4*Graph.metres(s[0],s[1],p[0],p[1]));
+                String warning=detour?"Long detour":Math.max(path.start.offset,path.end.offset)>100?"Large gap":foot?"Check access":"No navigation";
+                message=String.format(Locale.US,"%s • %s • Steps\n%s • Gaps %d m / %d m",
+                    foot?"Walk preview":"Road distance",Preview.distance(path.length),warning,Math.round(path.start.offset),Math.round(path.end.offset));
+            }
+            String text=message;
+            runOnUiThread(()->{if(token==generation){
+                legs=sections;map.route=path;if(path!=null)map.fit();summary=text;
+                routeInfo.setTextColor(path==null||text.contains("Long detour")||text.contains("Large gap")?0xff873c13:Color.BLACK);
+                routeInfo.setText(text);
+            }});
         });
     }
 }
