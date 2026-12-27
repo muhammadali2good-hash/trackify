@@ -1,0 +1,39 @@
+Performing Streamed Install
+Success
+
+App has no network permission
+Opt-in cancel OK
+2026-12-27
+0.28 km  •  0 steps  •  3 fixes
+Screen-off fixes persisted
+Notification stop OK
+Precise permission denied stays off
+Rawalpindi Walk preview • 354 m • Steps
+Check access • Gaps 2 m / 4 m
+Section focus, recenter, swap, destination and start edits OK
+Rawalpindi Road distance • 354 m • Steps
+No navigation • Gaps 2 m / 4 m
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 50, in run
+    test()
+    ~~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 71, in mapping
+    time.sleep(2);banner=find('• Steps',False)
+                         ~~~~^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 33, in find
+    raise AssertionError((text,[n['text'] for n in nodes]))
+AssertionError: ('• Steps', ['', '', '', '', '', 'Trackify', 'Start tracking', '0.28 km    •    0 steps', 'Today   /   Tracking off', '', '', 'No connected walking route\nTry another point • Options', '', '+', '−', '◎', '© OpenStreetMap contributors  •  ODbL', '', 'Explore', 'My pins', 'Insights', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '8:27', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''])
+
+Offline text search selected Taxila result
+Two-finger spread changed map pixels
+Timestamped saved fix consent and outside-map warning OK
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 159, in <module>
+    try:run()
+        ~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 55, in run
+    assert not failures,failures
+           ^^^^^^^^^^^^
+AssertionError: ['mapping']
+
+
