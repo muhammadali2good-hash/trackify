@@ -32,3 +32,11 @@ The grid probe tries 25 starts per area at 0.006-degree spacing, each destinatio
 ### Device limits
 
 No physical device was used. Real pedometer accuracy, manufacturer-specific background restrictions, battery drain, GPS under poor reception, all-day endurance and field navigation remain unverified. No continuous service is guaranteed through a reboot, force stop, or operating-system termination.
+
+### Installed APK result
+
+[Android 13 emulator run 52074977295 passed](https://github.com/muhammadali2good-hash/trackify/actions/runs/52074977295). [Screenshots and test output](https://github.com/muhammadali2good-hash/trackify/tree/ee7fa2eaf186b4994107e52e21c40d9931ac1f45/evidence) are from a disposable emulator with synthetic fixes.
+
+- Launch, consent cancellation, denied precise permission, in-app stop and notification stop passed. Three simulated GPS inputs yielded two stored fixes and 0.09 km visible after force-stop and relaunch. This confirms recording and persistence without establishing precise ten-second scheduling. The step sensor was unavailable.
+- Explore, zoom button, pan, named pins, start selection and route overlays worked in each area. UI test routes were 0.41 km in Rawalpindi, 1.04 km in Islamabad, 0.34 km in Taxila, 0.30 km in Wah and 0.50 km in Wah Cantt. Pins persisted after force-stop and relaunch. These screen-selected endpoints differ from the grid checks.
+- The APK has no network permission. The emulator retained its default network settings. Pinch gestures, free-text place search, pin deletion, screen-off endurance and manufacturer-specific devices were not exercised in this run.
