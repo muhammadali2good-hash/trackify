@@ -1,5 +1,7 @@
 """Derived database © OpenStreetMap contributors, ODbL 1.0."""
 import sys,osmium,struct,gzip,collections
+from walking import closed_node,flags
+closed=set()
 nodes={}
 edges=[]
 places=set()
@@ -11,13 +13,15 @@ def label(o,y,x):
     if n and len(n)<150: places.add((int(y*1e6),int(x*1e6),n))
 class Map(osmium.SimpleHandler):
     def node(self,o):
-        if inside(o.lat,o.lon) and any(k in o.tags for k in ('place','amenity','tourism','shop','railway')):
+        if not inside(o.lat,o.lon):return
+        if closed_node(o.tags):closed.add(o.id)
+        if any(k in o.tags for k in ('place','amenity','tourism','shop','railway')):
             label(o,o.lat,o.lon)
     def way(self,o):
         h=o.tags.get('highway')
         if not h or h in ('construction','proposed','abandoned','raceway','platform'): return
         kind=2 if h.startswith(('primary','secondary','trunk','motorway')) else 1 if h in ('tertiary','residential','unclassified') else 0
-        if h.startswith('motorway') or o.tags.get('access') in ('private','no') or o.tags.get('foot') in ('no','private'): kind+=4
+        kind|=flags(o.tags)
         last=None
         labeled=False
         for n in o.nodes:
@@ -27,10 +31,11 @@ class Map(osmium.SimpleHandler):
             p=(int(n.lat*1e6),int(n.lon*1e6))
             i=nodes.setdefault(n.ref,(len(nodes),*p))[0]
             if last!=None and last!=i:
-                edges.append((last,i,kind))
+                edges.append((last,i,kind|(4 if prev in closed or n.ref in closed else 0)))
                 if not labeled:
                     label(o,n.lat,n.lon)
                     labeled=True
+            prev=n.ref
             last=i
 Map().apply_file(sys.argv[1],locations=True,idx='sparse_mem_array')
 for name,y,x in areas:
