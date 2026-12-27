@@ -1,0 +1,19 @@
+Performing Streamed Install
+Success
+
+Opt-in cancel OK
+2026-12-27
+0.09 km  •  0 steps  •  2 fixes
+Notification stop OK
+Precise permission denied stays off
+Rawalpindi Estimate • 0.41 km  ×
+Road offsets 27 m / 29 m • Check access
+Islamabad Estimate • 1.04 km  ×
+Road offsets 13 m / 11 m • Check access
+Taxila Estimate • 0.34 km  ×
+Road offsets 1 m / 13 m • Check access
+Wah Estimate • 0.30 km  ×
+Road offsets 88 m / 10 m • Check access
+Wah Cantt Estimate • 0.50 km  ×
+Road offsets 29 m / 4 m • Check access
+Saved pins survive relaunch
