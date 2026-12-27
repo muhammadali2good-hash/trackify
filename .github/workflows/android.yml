@@ -1,0 +1,26 @@
+name: Installed APK checks
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sha256sum -c SHA256SUMS
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_4
+          script: python tests/device.py
+      - if: always()
+        run: |
+          git add -f evidence/
+          git -c user.name=Trackify -c user.email=trackify@users.noreply.github.com commit -m "Record synthetic emulator evidence"
+          git push origin HEAD:refs/heads/test-${{ github.run_id }}

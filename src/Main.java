@@ -1,0 +1,188 @@
+package app.trackify.local;
+import android.app.*;
+import android.os.*;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.widget.*;
+import android.database.*;
+import android.location.*;
+import android.content.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class Main extends Activity {
+    static volatile Graph graph;
+    static final ExecutorService worker=Executors.newSingleThreadExecutor();
+    static final String fine="android.permission.ACCESS_FINE_LOCATION",notifyPerm="android.permission.POST_NOTIFICATIONS";
+    Atlas map;Db db;Handler clock=new Handler(Looper.getMainLooper());
+    TextView stats,state,record,routeInfo;
+    String shown=Db.day();boolean today=true;
+    int generation;
+    int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    GradientDrawable glass(int color,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),0x46ffffff);return d;
+    }
+    LinearLayout panel(boolean row){
+        LinearLayout v=new LinearLayout(this);v.setOrientation(row?0:1);v.setGravity(Gravity.CENTER);
+        v.setPadding(dp(6),dp(6),dp(6),dp(6));v.setBackground(glass(0xeafffff9,26));v.setElevation(dp(5));return v;
+    }
+    TextView label(String s,int size,int color){
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.create("sans-serif-medium",0));return t;
+    }
+    TextView button(String name,Runnable run){
+        TextView t=label(name,14,Color.WHITE);t.setBackground(glass(0xff171717,24));t.setMinHeight(dp(46));t.setPadding(dp(8),0,dp(8),0);
+        t.setOnClickListener(v->{v.setScaleX(.92f);v.setScaleY(.92f);v.animate().scaleX(1).scaleY(1).setDuration(170);run.run();});
+        return t;
+    }
+    void add(LinearLayout l,View v){LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);params.setMargins(dp(2),0,dp(2),0);l.addView(v,params);}
+    void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    void choose(String title,String[] items,java.util.function.IntConsumer tap){
+        new AlertDialog.Builder(this).setTitle(title).setItems(items,(d,i)->tap.accept(i)).setNegativeButton("Close",null).show();
+    }
+    public void onCreate(Bundle b){
+        super.onCreate(b);db=new Db(this);map=new Atlas(this);
+        getWindow().setStatusBarColor(0xfffff6bf);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffff6bf);
+        root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(12),dp(12)+i.getSystemWindowInsetTop(),dp(10),dp(12)+i.getSystemWindowInsetBottom());return i;});
+        LinearLayout header=panel(true);header.setElevation(0);header.setBackground(null);
+        add(header,label("Trackify",25,Color.BLACK));
+        record=button("Start tracking",this::toggle);add(header,record);root.addView(header);
+        stats=label("",19,Color.BLACK);root.addView(stats);
+        state=label("",13,0xff565650);state.setPadding(0,dp(4),0,dp(10));root.addView(state);
+        FrameLayout frame=new FrameLayout(this);frame.setBackground(glass(Color.WHITE,28));frame.setClipToOutline(true);frame.addView(map);
+        LinearLayout controls=panel(false);
+        for(TextView t:new TextView[]{button("+",()->zoom(2)),button("−",()->zoom(.5f)),button("◎",this::locate)}){
+            controls.addView(t,new LinearLayout.LayoutParams(dp(46),dp(48)));
+        }
+        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.CENTER_VERTICAL);cp.rightMargin=dp(10);frame.addView(controls,cp);
+        routeInfo=label("Opening offline map…",13,Color.BLACK);routeInfo.setBackground(glass(0xedffffff,16));routeInfo.setPadding(dp(10),dp(8),dp(10),dp(8));
+        routeInfo.setOnClickListener(v->clearRoute());
+        FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);rp.topMargin=dp(10);frame.addView(routeInfo,rp);
+        TextView credit=label("© OpenStreetMap contributors  •  ODbL",11,Color.BLACK);credit.setBackgroundColor(0xeaffffff);
+        credit.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Map data © OpenStreetMap contributors. Open Database License 1.0.\nwww.openstreetmap.org/copyright\nDatabase in assets/region.bin. Routes are estimates. Check access locally.").show());
+        frame.addView(credit,new FrameLayout.LayoutParams(-1,dp(26),Gravity.BOTTOM));
+        root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav=panel(true);add(nav,button("Explore",this::explore));add(nav,button("My pins",this::pins));add(nav,button("Insights",this::insights));
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);root.addView(nav,np);setContentView(root);
+        worker.execute(()->{
+            try{
+                if(graph==null)graph=new Graph(getAssets().open("region.bin"));
+                runOnUiThread(()->{map.g=graph;map.invalidate();routeInfo.setText("Tap map to pin or route");});
+            }catch(Exception|OutOfMemoryError e){runOnUiThread(()->routeInfo.setText("Offline map unavailable"));}
+        });
+    }
+    void zoom(float f){map.magnify(f,map.getWidth()/2,map.getHeight()/2);}
+    void locate(){
+        if(map.trail.isEmpty()){toast("No recorded fix for this day");return;}
+        int[] p=map.trail.get(map.trail.size()-1);map.focus(p[0],p[1]);
+    }
+    void toggle(){
+        if(Tracker.active){stopService(new Intent(this,Tracker.class));return;}
+        new AlertDialog.Builder(this).setTitle("Start tracking?").setMessage("Trackify saves precise GPS fixes about every 10 seconds and available steps on this phone, even with the screen off. This uses battery. Stop here or in the notification. Motion permission is optional.")
+        .setNegativeButton("Cancel",null).setPositiveButton("Continue",(d,i)->{
+            ArrayList<String> ps=new ArrayList<>();
+            if(checkSelfPermission(fine)!=0){ps.add("android.permission.ACCESS_COARSE_LOCATION");ps.add(fine);}
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(notifyPerm)!=0)ps.add(notifyPerm);
+            if(Build.VERSION.SDK_INT>=29&&checkSelfPermission("android.permission.ACTIVITY_RECOGNITION")!=0)ps.add("android.permission.ACTIVITY_RECOGNITION");
+            if(ps.isEmpty())begin();else requestPermissions(ps.toArray(new String[0]),1);
+        }).show();
+    }
+    public void onRequestPermissionsResult(int code,String[] p,int[] result){if(code==1&&result.length>0)begin();}
+    void begin(){
+        if(checkSelfPermission(fine)!=0||!getSystemService(NotificationManager.class).areNotificationsEnabled()){toast("Allow precise location and notifications in app settings to start.");return;}
+        if(!getSystemService(LocationManager.class).isProviderEnabled("gps")){toast("Enable GPS first");return;}
+        today=true;startForegroundService(new Intent(this,Tracker.class));
+    }
+    Cursor query(String sql,String... args){return db.getReadableDatabase().rawQuery(sql,args);}
+    Runnable tick=new Runnable(){public void run(){refresh();clock.postDelayed(this,2000);}};
+    protected void onResume(){super.onResume();tick.run();}
+    protected void onPause(){clock.removeCallbacks(tick);super.onPause();}
+    protected void onDestroy(){generation++;db.close();super.onDestroy();}
+    void refresh(){
+        if(today)shown=Db.day();
+        record.setText(Tracker.active?"Stop tracking":"Start tracking");
+        state.setText((today?"Today":shown)+"   /   "+Tracker.status+(Tracker.active&&!Tracker.steps?" • Steps unavailable":""));
+        int steps=0;double distance=0;
+        try(Cursor c=query("SELECT total FROM steps WHERE day=?",shown)){if(c.moveToFirst())steps=c.getInt(0);}
+        int old=map.trail.size();map.trail.clear();
+        try(Cursor c=query("SELECT y,x,linked,metres FROM path WHERE day=? ORDER BY rowid",shown)){
+            while(c.moveToNext()){map.trail.add(new int[]{c.getInt(0),c.getInt(1),c.getInt(2)});distance+=c.getDouble(3);}
+        }
+        map.pins.clear();
+        try(Cursor c=query("SELECT y,x FROM pins")){while(c.moveToNext())map.pins.add(new int[]{c.getInt(0),c.getInt(1)});}
+        stats.setText(String.format(Locale.US,"%.2f km    •    %,d steps",distance/1000,steps));
+        if(old==0&&!map.trail.isEmpty()&&map.dest==null)locate();
+        map.invalidate();
+    }
+    void insights(){
+        ArrayList<String> rows=new ArrayList<>(),days=new ArrayList<>();
+        try(Cursor c=query("SELECT day, (SELECT sum(metres) FROM path p WHERE p.day=d.day),(SELECT total FROM steps s WHERE s.day=d.day),(SELECT count(*) FROM path p WHERE p.day=d.day) FROM (SELECT day FROM path UNION SELECT day FROM steps UNION SELECT ?) d ORDER BY day DESC",Db.day())){
+            while(c.moveToNext()){
+                days.add(c.getString(0));rows.add(String.format(Locale.US,"%s\n%.2f km  •  %d steps  •  %d fixes",c.getString(0),c.getDouble(1)/1000,c.getInt(2),c.getInt(3)));
+            }
+        }
+        choose("Daily activity",rows.toArray(new String[0]),i->{shown=days.get(i);today=shown.equals(Db.day());refresh();locate();});
+    }
+    void explore(){
+        String[] names={"Rawalpindi","Islamabad","Taxila","Wah","Wah Cantt","Search offline places"};
+        int[][] centers={{33598000,73047000},{33694000,73064000},{33746000,72839000},{33810000,72695000},{33772000,72751000}};
+        choose("Explore",names,i->{
+            if(i<5){map.focus(centers[i][0],centers[i][1]);return;}
+            if(map.g==null)return;
+            input("Search places",s->{
+                ArrayList<String> results=new ArrayList<>();ArrayList<Integer> ids=new ArrayList<>();
+                for(int j=0;j<graph.names.length&&ids.size()<60;j++)if(graph.names[j].toLowerCase(Locale.ROOT).contains(s.toLowerCase(Locale.ROOT))){ids.add(j);results.add(graph.names[j]);}
+                if(ids.isEmpty()){toast("No offline matches");return;}
+                choose("Matches",results.toArray(new String[0]),k->{int j=ids.get(k);map.focus(graph.py[j],graph.px[j]);pick(graph.py[j],graph.px[j]);});
+            });
+        });
+    }
+    void input(String title,java.util.function.Consumer<String> action){
+        EditText t=new EditText(this);t.setSingleLine();
+        new AlertDialog.Builder(this).setTitle(title).setView(t).setPositiveButton("OK",(d,i)->{
+            String s=t.getText().toString().trim();if(!s.isEmpty())action.accept(s);
+        }).setNegativeButton("Cancel",null).show();
+    }
+    void pins(){
+        ArrayList<String> names=new ArrayList<>();ArrayList<int[]> coords=new ArrayList<>();
+        try(Cursor c=query("SELECT name,y,x,rowid FROM pins ORDER BY rowid DESC")){
+            while(c.moveToNext()){names.add(c.getString(0));coords.add(new int[]{c.getInt(1),c.getInt(2),c.getInt(3)});}
+        }
+        if(names.isEmpty()){toast("Tap the map to save a pin");return;}
+        choose("My pins",names.toArray(new String[0]),i->{
+            int[] p=coords.get(i);map.focus(p[0],p[1]);
+            choose(names.get(i),new String[]{"Show on map","Set start","Route here","Delete pin"},k->{
+                if(k==1)start(p);if(k==2)route(p);
+                if(k==3){db.getWritableDatabase().delete("pins","rowid=?",new String[]{""+p[2]});refresh();}
+            });
+        });
+    }
+    void pick(int y,int x){
+        int[] p={y,x};
+        choose(String.format(Locale.US,"%.5f, %.5f",y/1e6,x/1e6),new String[]{"Save pin","Set start","Route here","Clear route"},i->{
+            if(i==0)input("Name this pin",s->{db.getWritableDatabase().execSQL("INSERT INTO pins VALUES(?,?,?)",new Object[]{s,y,x});refresh();});
+            if(i==1)start(p);if(i==2)route(p);if(i==3)clearRoute();
+        });
+    }
+    void clearRoute(){generation++;map.start=map.dest=map.route=null;map.invalidate();routeInfo.setText("Tap map to pin or route");}
+    void start(int[] p){clearRoute();map.start=p;routeInfo.setText("Choose destination  ×");}
+    void route(int[] p){
+        if(map.g==null){toast("Map unavailable");return;}
+        if(map.start==null){
+            if(map.trail.isEmpty()){toast("Set a start point first");return;}
+            map.start=map.trail.get(map.trail.size()-1);
+        }
+        int[] s=map.start;int token=++generation;map.dest=p;map.route=null;map.invalidate();routeInfo.setText("Finding path…  ×");
+        worker.execute(()->{
+            Graph g=graph;int[] path=g.route(g.snap(s[0],s[1]),g.snap(p[0],p[1]));
+            double sum=0;
+            if(path!=null)for(int i=1;i<path.length;i++){
+                int a=path[i-1],b=path[i];sum+=Graph.metres(g.y[a],g.x[a],g.y[b],g.x[b]);
+            }
+            String message=path==null?"No connected road nearby  ×":String.format(Locale.US,"Road estimate • %.2f km  ×",sum/1000);
+            runOnUiThread(()->{if(token==generation){map.route=path;if(path!=null)map.fit();routeInfo.setText(message);}});
+        });
+    }
+}
