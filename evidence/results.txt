@@ -1,0 +1,17 @@
+Performing Streamed Install
+Success
+
+Opt-in cancel OK
+Rawalpindi Road estimate • 0.51 km  ×
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 63, in <module>
+    try:run()
+        ~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 51, in run
+    log(city+' '+find('km  ×',False));image(city+'Route');find('km  ×')
+                 ~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 31, in find
+    raise AssertionError((text,[n['text'] for n in nodes]))
+AssertionError: ('km  ×', ['', '', '', '', '', 'Trackify', 'Start tracking', '0.00 km    •    0 steps', 'Today   /   Tracking off', '', '', 'No connected road nearby  ×', '', '+', '−', '◎', '© OpenStreetMap contributors  •  ODbL', '', 'Explore', 'My pins', 'Insights', '', ''])
+
+
