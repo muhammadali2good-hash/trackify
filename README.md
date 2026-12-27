@@ -5,7 +5,9 @@ Android 8+ offline activity journal for Rawalpindi, Islamabad, Taxila, Wah and W
 ## Using the app
 
 - Open **Explore** to centre the map or search up to 60 matching OSM labels. Drag to pan, pinch or double tap to zoom. The target button returns to the selected day’s last recorded fix.
-- Tap a point to name a pin or **Set start**. Tap another point and choose **Route here • Walking preview** or **Measure road distance**. With no manual start the app uses the last fix for the displayed day. Tap the route banner to clear. The purple line is a network estimate. Green shows the recorded trail.
+- Tap a point to name a pin or **Set start**. Tap another point and choose **Route here • Walking preview** or **Measure road distance**. Without a manual start the app asks before using the displayed day’s last saved fix and shows its timestamp. The purple line is a network estimate. Green shows the recorded trail.
+- Tap **Steps** in the route banner to review section headings, section lengths and distance from the start. Tap a row to centre the map there. **Recenter** fits the preview. **Edit** lets you swap endpoints, change either point or switch modes. For a new start tap the desired location and pick **Set start**. For a new destination choose a point and mode. **Clear** removes the preview.
+- Large gaps above 100 m and long detours are highlighted. A gap is the straight-line separation between the selected point and the mapped route. It says nothing about access. Distances exclude these gaps. If no route is available, tap **Options** to inspect the selected points or change destination.
 - **Start tracking** opens a consent prompt. Precise location, GPS and visible notifications are required. Motion access is optional. Choose **Stop tracking** or **Stop** in the notification to end the session. Recording only starts on request and does not automatically restart after process death or reboot.
 - **Insights** lists daily distances, steps and fix counts. Choose a day to view its trail. Choose today to return. **My pins** supports viewing, routing and deletion.
 
@@ -22,11 +24,6 @@ Both modes project selections onto nearby segments up to 500 m away. Purple show
 Use JDK 17, Android SDK platform 35 and build-tools 35.0.0. Set ANDROID_HOME to an absolute SDK path. The map is bundled. The build makes a local debug key in out/ on first use.
 
     ./build.sh
-    sha256sum -c SHA256SUMS
-    unzip -p Trackify.apk assets/region.bin | cmp - assets/region.gz
-    mkdir -p out/tests
-    javac -d out/tests src/Graph.java src/Stats.java tests/Verify.java
-    java -Xmx128m -cp out/tests app.trackify.local.Verify
-    python3 tests/storage.py
+    tests/check.sh
 
 See [map refresh instructions](MAP.md) and [test report](TESTS.md). The optional Installed APK checks workflow runs on a disposable Android emulator. Never run its synthetic input script on a personal device.

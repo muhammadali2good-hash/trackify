@@ -1,8 +1,14 @@
-# Trackify 1.1 verification
+# Trackify 1.2 verification
 
-The APK SHA-256 is `3c0383dd4d9ad0cc6787bd7ee11d1dd4b8b951d835c295850734d91ca6a6d8eb`. Version code 2 uses the same debug certificate as version 1. [Previous APK](https://raw.githubusercontent.com/muhammadali2good-hash/trackify/37b611e5e0e9a0f2f48e379092dd178f6bf4f3b3/Trackify.apk) and [previous report](https://github.com/muhammadali2good-hash/trackify/blob/37b611e/TESTS.md) remain available.
+APK SHA-256 is `9ce8bbf0606f7c5a0fc8319d177587f967bc7cb0bf348b520d62feda884adab3`. Version code 3 uses the [1.1 APK](https://raw.githubusercontent.com/muhammadali2good-hash/trackify/9c1f4f9e76dced0131f50ec31358d1e8dd8e9f40/Trackify.apk) debug certificate. Its SHA-256 fingerprint is `a9af3ea2c8aa95361383ae2d5e007273c8cc205ff7f3cc8221b9d2eb2086505b`.
 
-## Endpoint investigation
+## 1.2 geometry and connectivity
+
+Compared with [1.1](https://github.com/muhammadali2good-hash/trackify/blob/9c1f4f9/TESTS.md), the database, access masks, eligible endpoints and routing costs are unchanged. The 125-pair regression returned identical counts in each area. All 125 road measurements and 113 available walking previews had section lengths adding to the computed route distance within 1 cm of numerical tolerance. This checks consistency, not physical accuracy. Headings are compass directions between section endpoints. A section starts at a mapped vertex after 250 m or at a bend of at least 40 degrees after 25 m. A long unsplit edge may exceed 250 m. Sharp curves with little net displacement show as curved sections. This does not identify intersections or turns.
+
+[Diagnosis.java](tests/Diagnosis.java) reads the same grid. [Diagnostic rows](tests/diagnosis.csv) list synthetic start coordinates in microdegrees and the result. All 12 unavailable walking pairs had eligible matches at both ends, but their walking components were separate even when direction was ignored. For all 15 long road measurements, a second bounded shortest-path search found no path of 2 km or less between any eligible pair of projections, ignoring offset penalties. The limits follow from this graph and endpoint policy. It is unknown which barriers, missing OSM connections or local access conditions explain individual cases. No shortcut or fallback was added.
+
+## Earlier comparison of 1.0 and 1.1
 
 The old implementation attached selections to vertices even when a road passed much closer between vertices. The replacement projects onto actual segments, includes only the traversed fractions of the first and last segments and supports a direct trip within one segment. It never draws straight-line shortcuts across disconnected roads. Candidate segments must be within 500 m and within the smaller of 15 m or the nearest offset beyond the closest eligible segment. The selection cost adds six times both offsets to path length. Displayed road distance omits that penalty and the offsets.
 
@@ -29,10 +35,12 @@ The 729,956 vertices, 778,682 segments and 17,544 labels matched across imports.
 
 Run `tests/check.sh`. APK SHA-256, alignment, embedded database comparison, v2/v3 signatures, manifest privacy checks, all 20 ordered intercity road measurements, GPS filtering, simulated counter resets, SQLite persistence, endpoint tests and the two grid probes passed or produced the counts above. The app has no INTERNET permission. Network settings were unchanged.
 
-## Android 13 emulator
+## Android 13 emulator • 1.2
 
-[Installed APK run passed](https://github.com/muhammadali2good-hash/trackify/actions/runs/52076934080). [Screenshots and log](https://github.com/muhammadali2good-hash/trackify/tree/af9e802a3dfa0b3a5c431d9615fd0e8cd030733c/evidence) show a disposable emulator with synthetic positions. All five areas rendered and responded to pan, zoom buttons, named pins, walking previews and road measurements. The selected Islamabad walking preview flagged a 3.07 km detour. A separate two-finger spread changed map scale. Typing Taxila returned selectable matches. Saved pins and deletion persisted across relaunch.
+[Installed APK checks passed](https://github.com/muhammadali2good-hash/trackify/actions/runs/52081647815). [Screenshots and log](https://github.com/muhammadali2good-hash/trackify/tree/e38a6da44fc124df593d3bc2c142eb628a386de5/evidence) show a disposable emulator using synthetic fixes. The installed package had no internet permission.
 
-Tracking stayed off after cancellation and denial of precise permission. In-app Stop and notification Stop passed. After simulated GPS inputs over a 44-second screen-off interval the daily view showed three fixes and 0.28 km after relaunch. This verifies short screen-off recording and persistence, without demonstrating exact 10-second cadence or all-day endurance. Tests used the bundled map without app network access.
+Both modes opened in each area. Walking section lists displayed headings, lengths and gaps. Section focus, recentering, swapping endpoints, editing either point, the timestamped saved-fix prompt and an outside-map warning passed. The Islamabad sample had only 1 m of mapped walking geometry between gaps of 134 m and 144 m. The UI flagged a large gap. This is a partial measurement and cannot describe the whole trip. The final run did not trigger the disconnected-path recovery branch. The grid test covered disconnected endpoints.
+
+Map pan, pinch, zoom controls, Taxila text search, pin persistence and deletion passed. Tracking stayed off after cancellation and precise permission denial. In-app Stop and notification Stop passed. Four synthetic fixes and 0.28 km were visible on relaunch after a 44-second screen-off interval. Timing depends on GPS delivery and device power management.
 
 **NOT RUN** — physical step sensor and GPS accuracy, field verification of route legality or safety, battery drain, extended screen-off tracking, manufacturer power management and live navigation. There is no voice or turn-by-turn guidance.
