@@ -19,6 +19,7 @@ public class Main extends Activity {
     TextView stats,state,record,routeInfo;
     String shown=Db.day();boolean today=true;
     int generation;
+    long revision=-1;String loaded="";
     int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     GradientDrawable glass(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),0x46ffffff);return d;
@@ -36,6 +37,25 @@ public class Main extends Activity {
         t.setOnClickListener(v->{v.setScaleX(.92f);v.setScaleY(.92f);v.animate().scaleX(1).scaleY(1).setDuration(170);run.run();});
         return t;
     }
+    TextView navButton(String name,int icon,Runnable run){
+        TextView view=button(name,run);
+        Bitmap bitmap=Bitmap.createBitmap(dp(22),dp(22),Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);canvas.scale(bitmap.getWidth()/24f,bitmap.getHeight()/24f);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.8f);
+        paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeCap(Paint.Cap.ROUND);paint.setColor(0xffffea84);
+        Path path=new Path();
+        if(icon==0){
+            canvas.drawCircle(12,12,9,paint);
+            path.moveTo(16,8);path.lineTo(10,10);path.lineTo(8,16);path.lineTo(14,14);path.close();
+        }else if(icon==1){
+            path.moveTo(12,21);path.cubicTo(-12,-2,36,-2,12,21);canvas.drawCircle(12,10,2.5f,paint);
+        }else{
+            canvas.drawLine(5,18,5,12,paint);canvas.drawLine(12,18,12,5,paint);canvas.drawLine(19,18,19,9,paint);
+        }
+        canvas.drawPath(path,paint);view.setCompoundDrawablesWithIntrinsicBounds(null,new BitmapDrawable(getResources(),bitmap),null,null);
+        view.setPadding(dp(4),dp(7),dp(4),dp(7));view.setCompoundDrawablePadding(dp(2));return view;
+    }
     void add(LinearLayout l,View v){LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);params.setMargins(dp(2),0,dp(2),0);l.addView(v,params);}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     void choose(String title,String[] items,java.util.function.IntConsumer tap){
@@ -45,6 +65,7 @@ public class Main extends Activity {
         super.onCreate(b);db=new Db(this);map=new Atlas(this);
         getWindow().setStatusBarColor(0xfffff6bf);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffff6bf);
+        root.setPadding(dp(12),dp(12),dp(12),dp(12));
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(12),dp(12)+i.getSystemWindowInsetTop(),dp(10),dp(12)+i.getSystemWindowInsetBottom());return i;});
         LinearLayout header=panel(true);header.setElevation(0);header.setBackground(null);
         add(header,label("Trackify",25,Color.BLACK));
@@ -64,8 +85,9 @@ public class Main extends Activity {
         credit.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Map data © OpenStreetMap contributors. Open Database License 1.0.\nwww.openstreetmap.org/copyright\nDatabase in assets/region.bin. Routes are estimates. Check access locally.").show());
         frame.addView(credit,new FrameLayout.LayoutParams(-1,dp(26),Gravity.BOTTOM));
         root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=panel(true);add(nav,button("Explore",this::explore));add(nav,button("My pins",this::pins));add(nav,button("Insights",this::insights));
+        LinearLayout nav=panel(true);add(nav,navButton("Explore",0,this::explore));add(nav,navButton("My pins",1,this::pins));add(nav,navButton("Insights",2,this::insights));
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);root.addView(nav,np);setContentView(root);
+        nav.setTranslationY(dp(20));nav.setAlpha(0);nav.animate().translationY(0).alpha(1).setDuration(360);
         worker.execute(()->{
             try{
                 if(graph==null)graph=new Graph(getAssets().open("region.bin"));
@@ -104,6 +126,8 @@ public class Main extends Activity {
         if(today)shown=Db.day();
         record.setText(Tracker.active?"Stop tracking":"Start tracking");
         state.setText((today?"Today":shown)+"   /   "+Tracker.status+(Tracker.active&&!Tracker.steps?" • Steps unavailable":""));
+        if(revision==Tracker.revision&&loaded.equals(shown))return;
+        revision=Tracker.revision;loaded=shown;
         int steps=0;double distance=0;
         try(Cursor c=query("SELECT total FROM steps WHERE day=?",shown)){if(c.moveToFirst())steps=c.getInt(0);}
         int old=map.trail.size();map.trail.clear();
@@ -123,11 +147,11 @@ public class Main extends Activity {
                 days.add(c.getString(0));rows.add(String.format(Locale.US,"%s\n%.2f km  •  %d steps  •  %d fixes",c.getString(0),c.getDouble(1)/1000,c.getInt(2),c.getInt(3)));
             }
         }
-        choose("Daily activity",rows.toArray(new String[0]),i->{shown=days.get(i);today=shown.equals(Db.day());refresh();locate();});
+        choose("Daily activity",rows.toArray(new String[0]),i->{shown=days.get(i);today=shown.equals(Db.day());clearRoute();refresh();if(map.trail.isEmpty())toast("No fixes for this day");else map.fitTrail();});
     }
     void explore(){
         String[] names={"Rawalpindi","Islamabad","Taxila","Wah","Wah Cantt","Search offline places"};
-        int[][] centers={{33598000,73047000},{33694000,73064000},{33746000,72839000},{33810000,72695000},{33772000,72751000}};
+        int[][] centers={{33598000,73047000},{33694000,73064000},{33741621,72819073},{33798202,72695330},{33772000,72751000}};
         choose("Explore",names,i->{
             if(i<5){map.focus(centers[i][0],centers[i][1]);return;}
             if(map.g==null)return;
@@ -155,14 +179,14 @@ public class Main extends Activity {
             int[] p=coords.get(i);map.focus(p[0],p[1]);
             choose(names.get(i),new String[]{"Show on map","Set start","Route here","Delete pin"},k->{
                 if(k==1)start(p);if(k==2)route(p);
-                if(k==3){db.getWritableDatabase().delete("pins","rowid=?",new String[]{""+p[2]});refresh();}
+                if(k==3){db.getWritableDatabase().delete("pins","rowid=?",new String[]{""+p[2]});revision=-1;refresh();}
             });
         });
     }
     void pick(int y,int x){
         int[] p={y,x};
         choose(String.format(Locale.US,"%.5f, %.5f",y/1e6,x/1e6),new String[]{"Save pin","Set start","Route here","Clear route"},i->{
-            if(i==0)input("Name this pin",s->{db.getWritableDatabase().execSQL("INSERT INTO pins VALUES(?,?,?)",new Object[]{s,y,x});refresh();});
+            if(i==0)input("Name this pin",s->{db.getWritableDatabase().execSQL("INSERT INTO pins VALUES(?,?,?)",new Object[]{s,y,x});revision=-1;refresh();});
             if(i==1)start(p);if(i==2)route(p);if(i==3)clearRoute();
         });
     }
@@ -181,7 +205,12 @@ public class Main extends Activity {
             if(path!=null)for(int i=1;i<path.length;i++){
                 int a=path[i-1],b=path[i];sum+=Graph.metres(g.y[a],g.x[a],g.y[b],g.x[b]);
             }
-            String message=path==null?"No connected road nearby  ×":String.format(Locale.US,"Road estimate • %.2f km  ×",sum/1000);
+            boolean detour=sum>Math.max(2000,4*Graph.metres(s[0],s[1],p[0],p[1]));
+            String message=path==null?"No connected road within 500 m  ×":
+                String.format(Locale.US,"%s • %.2f km  ×\nRoad offsets %d m / %d m • Check access",
+                detour?"Long detour":"Estimate",sum/1000,
+                Math.round(Graph.metres(s[0],s[1],g.y[path[0]],g.x[path[0]])),
+                Math.round(Graph.metres(p[0],p[1],g.y[path[path.length-1]],g.x[path[path.length-1]])));
             runOnUiThread(()->{if(token==generation){map.route=path;if(path!=null)map.fit();routeInfo.setText(message);}});
         });
     }

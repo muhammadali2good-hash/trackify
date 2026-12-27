@@ -6,6 +6,7 @@ import android.hardware.*;
 import android.os.*;
 import android.widget.Toast;
 public class Tracker extends Service implements LocationListener,SensorEventListener {
+    static volatile long revision;
     static volatile boolean active,steps;
     static volatile String status="Tracking off";
     LocationManager lm;SensorManager sm;Db db;
@@ -38,13 +39,13 @@ public class Tracker extends Service implements LocationListener,SensorEventList
         if(!active||!l.hasAccuracy()||SystemClock.elapsedRealtime()-t>15000||!Stats.sample(last,t,l.getAccuracy()))return;
         String today=Db.day();
         int v=(int)Math.round(l.getLatitude()*1e6),u=(int)Math.round(l.getLongitude()*1e6);
-        boolean link=last>=0&&Stats.link(last,t,day,today);
+        boolean link=last>=0&&Stats.link(last,t,day,today)&&Stats.plausible(Graph.metres(y,x,v,u),t-last);
         db.getWritableDatabase().execSQL("INSERT INTO path VALUES(?,?,?,?,?,?)",new Object[]{today,System.currentTimeMillis(),v,u,link?Graph.metres(y,x,v,u):0,link?1:0});
-        day=today;last=t;y=v;x=u;status="Recording • "+Math.round(l.getAccuracy())+" m accuracy";
+        revision++;day=today;last=t;y=v;x=u;status="Recording • "+Math.round(l.getAccuracy())+" m accuracy";
     }
     public void onSensorChanged(SensorEvent e){
         if(!active)return;
-        int n=(int)e.values[0];db.steps(Db.day(),Stats.delta(count,n));count=n;
+        int n=(int)e.values[0];db.steps(Db.day(),Stats.delta(count,n));count=n;revision++;
     }
     public void onAccuracyChanged(Sensor s,int a){}
     public void onProviderDisabled(String s){stopSelf();}

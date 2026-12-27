@@ -38,6 +38,7 @@ def run():
     find('Start tracking');find('Cancel');find('Tracking off',False)
     log('Opt-in cancel OK')
     w,h=map(int,re.findall(r'\d+',shell('wm','size'))[-2:])
+    missing=[]
     for i,city in enumerate(['Rawalpindi','Islamabad','Taxila','Wah','Wah Cantt']):
         find('Explore');find(city)
         original=image(city)
@@ -48,18 +49,36 @@ def run():
         shell('input','text','Test'+str(i));find('OK')
         find('My pins');find('Test'+str(i));find('Set start')
         tap(w*.62,h*.54);find('Route here')
-        log(city+' '+find('km  ×',False));image(city+'Route');find('km  ×')
+        banner=find('×',False)
+        if 'km' not in banner:missing.append(city)
+        log(city+' '+banner);image(city+'Route');find('×')
     shell('am','force-stop',pkg);launch();find('My pins');find('Test0');find('Show on map')
     log('Saved pins survive relaunch')
     for perm in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','POST_NOTIFICATIONS','ACTIVITY_RECOGNITION']:
         shell('pm','grant',pkg,'android.permission.'+perm)
+    adb('emu','geo','fix',73.047,33.598)
     launch();find('Start tracking');find('Continue');find('Stop tracking',False)
     for x in [73.047,73.048,73.049]:
         adb('emu','geo','fix',x,33.598);time.sleep(11)
     image('tracking')
     find('Stop tracking');time.sleep(3);find('Tracking off',False)
     shell('am','force-stop',pkg);launch();find('Insights')
-    log(find('fixes',False));image('daily')
+    totals=find('fixes',False);log(totals);image('daily')
+    assert int(re.search(r'(\d+) fixes',totals).group(1))>=2
+    shell('input','keyevent','BACK')
+    find('Start tracking');find('Continue');time.sleep(3)
+    shell('cmd','statusbar','expand-notifications');time.sleep(2)
+    image('notification')
+    find('Stop')
+    shell('cmd','statusbar','collapse');time.sleep(3)
+    find('Tracking off',False);log('Notification stop OK')
+    shell('pm','revoke',pkg,'android.permission.ACCESS_FINE_LOCATION')
+    shell('pm','set-permission-flags',pkg,'android.permission.ACCESS_FINE_LOCATION','user-fixed')
+    launch();find('Start tracking');find('Continue');time.sleep(2)
+    if any('deny' in n['text'].lower() or 'don’t allow' in n['text'].lower() for n in ui()):
+        shell('input','keyevent','BACK')
+    find('Tracking off',False);log('Precise permission denied stays off')
+    assert not missing,missing
 try:run()
 except Exception:
     log(traceback.format_exc());image('failure')

@@ -37,9 +37,23 @@ class Atlas extends View {
     float X(int x){return getWidth()/2+(x-cx)*scale*.832f;}
     float Y(int y){return getHeight()/2-(y-cy)*scale;}
     void focus(int y,int x){cy=y;cx=x;scale=.014f*dp;invalidate();}
+    void fitTrail(){
+        if(trail.isEmpty())return;
+        int l=Integer.MAX_VALUE,r=Integer.MIN_VALUE,t=l,b=r;
+        for(int[] v:trail){
+            l=Math.min(l,v[1]);r=Math.max(r,v[1]);t=Math.min(t,v[0]);b=Math.max(b,v[0]);
+        }
+        fitBounds(l,r,t,b);
+    }
     void fit(){
         int l=Integer.MAX_VALUE,r=Integer.MIN_VALUE,t=l,b=r;
         for(int i:route){l=Math.min(l,g.x[i]);r=Math.max(r,g.x[i]);t=Math.min(t,g.y[i]);b=Math.max(b,g.y[i]);}
+        for(int[] v:new int[][]{start,dest}){
+            l=Math.min(l,v[1]);r=Math.max(r,v[1]);t=Math.min(t,v[0]);b=Math.max(b,v[0]);
+        }
+        fitBounds(l,r,t,b);
+    }
+    void fitBounds(int l,int r,int t,int b){
         cy=(t+b)/2;cx=(l+r)/2;scale=Math.min(.06f*dp,.75f*Math.min(getWidth()/(.832f*(r-l+1)),getHeight()/(float)(b-t+1)));invalidate();
     }
     void dot(Canvas c,int y,int x,int color){
@@ -53,12 +67,20 @@ class Atlas extends View {
         int min=z<.003?2:z<.008?1:0;
         int dx=(int)(w/.832/scale/2)+1,dy=(int)(h/scale/2)+1;
         p.setStrokeCap(Paint.Cap.ROUND);
-        for(int i=0;i<g.a.length;i++){
+        int left=Graph.col(cx-dx-10000),right=Graph.col(cx+dx+10000);
+        int top=Graph.row(cy-dy-10000),bottom=Graph.row(cy+dy+10000);
+        for(int tile=0;tile<g.tiles.length;tile++){
+          if(tile!=0){
+              int row=(tile-1)/Graph.COLS,col=(tile-1)%Graph.COLS;
+              if(row<top||row>bottom||col<left||col>right)continue;
+          }
+          for(int i=g.tiles[tile];i!=-1;i=g.following[i]){
             int k=g.kind[i]%4;if(k<min)continue;
             int a=g.a[i],b=g.b[i];
             if(Math.max(g.x[a],g.x[b])<cx-dx||Math.min(g.x[a],g.x[b])>cx+dx||Math.max(g.y[a],g.y[b])<cy-dy||Math.min(g.y[a],g.y[b])>cy+dy)continue;
             p.setColor(k==2?0xffdfb75a:k==1?0xffbabab1:0xffd2d0bf);p.setStrokeWidth(dp*(k+1)*Math.min(1,z*150));
             c.drawLine(X(g.x[a]),Y(g.y[a]),X(g.x[b]),Y(g.y[b]),p);
+        }
         }
         p.setTextSize(11*dp);p.setFakeBoldText(true);
         ArrayList<RectF> labels=new ArrayList<>();
@@ -66,10 +88,12 @@ class Atlas extends View {
             if(Math.abs(g.px[i]-cx)>dx||Math.abs(g.py[i]-cy)>dy)continue;
             float x=X(g.px[i]),y=Y(g.py[i]);String name=g.names[i];
             RectF box=new RectF(x-4*dp,y-14*dp,x+p.measureText(name)+4*dp,y+5*dp);
-            boolean ok=box.right<w&&box.top>0;
-            for(RectF other:labels)if(RectF.intersects(box,other)){ok=false;break;}
+            boolean ok=box.right<w&&box.top>52*dp&&box.bottom<h-32*dp&&
+                !(box.right>w-74*dp&&Math.abs(y-h/2)<95*dp);
+            RectF margin=new RectF(box);margin.inset(-8*dp,-6*dp);
+            for(RectF other:labels)if(RectF.intersects(margin,other)){ok=false;break;}
             if(ok){labels.add(box);p.setColor(0xdffffdec);c.drawRoundRect(box,6*dp,6*dp,p);p.setColor(0xff56554e);c.drawText(name,x,y,p);}
-            if(labels.size()>50)break;
+            if(labels.size()>32)break;
         }
         p.setStrokeWidth(4*dp);p.setColor(0xff7657db);
         if(route!=null)for(int j=1;j<route.length;j++){

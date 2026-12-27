@@ -3,3 +3,4 @@ out/
 *.pbf
 *.idsig
 *.keystore
+__pycache__/
