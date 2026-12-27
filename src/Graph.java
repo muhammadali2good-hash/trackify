@@ -8,7 +8,7 @@ class Graph {
     int[] tiles=new int[ROWS*COLS+1],following;
     static int row(int y){return Math.min(ROWS-1,Math.max(0,(y-33420000)/10000));}
     static int col(int x){return Math.min(COLS-1,Math.max(0,(x-72560000)/10000));}
-    
+
     int[] y,x,a,b,head,next,py,px;
     String[] names;
     boolean[] regional;
