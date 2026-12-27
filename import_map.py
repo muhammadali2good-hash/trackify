@@ -3,7 +3,7 @@ import sys,osmium,struct,gzip,collections
 nodes={}
 edges=[]
 places=set()
-areas=[('Rawalpindi',33.598,73.047),('Islamabad',33.694,73.064),('Taxila',33.746,72.839),('Wah',33.81,72.695),('Wah Cantt',33.772,72.751)]
+areas=[('Rawalpindi',33.598,73.047),('Islamabad',33.694,73.064),('Taxila',33.741621,72.819073),('Wah',33.798202,72.695330),('Wah Cantt',33.772,72.751)]
 def inside(y,x):
     return 33.43<=y<=33.91 and 72.57<=x<=73.29
 def label(o,y,x):
@@ -17,7 +17,7 @@ class Map(osmium.SimpleHandler):
         h=o.tags.get('highway')
         if not h or h in ('construction','proposed','abandoned','raceway','platform'): return
         kind=2 if h.startswith(('primary','secondary','trunk','motorway')) else 1 if h in ('tertiary','residential','unclassified') else 0
-        if h.startswith(('motorway','trunk')) or o.tags.get('access') in ('private','no') or o.tags.get('foot') in ('no','private'): kind+=4
+        if h.startswith('motorway') or o.tags.get('access') in ('private','no') or o.tags.get('foot') in ('no','private'): kind+=4
         last=None
         labeled=False
         for n in o.nodes:

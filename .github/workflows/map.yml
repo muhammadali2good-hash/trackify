@@ -2,7 +2,7 @@ name: Regional OSM extract
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   extract:
     runs-on: ubuntu-latest
@@ -19,3 +19,7 @@ jobs:
         with:
           name: regional
           path: assets/region.gz
+      - run: |
+          git add assets/region.gz
+          git -c user.name=Trackify -c user.email=trackify@users.noreply.github.com commit -m "Refresh ODbL road network" 
+          git push origin HEAD:refs/heads/map-${{ github.run_id }}
