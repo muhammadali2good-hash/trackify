@@ -21,6 +21,8 @@ class Map(osmium.SimpleHandler):
         h=o.tags.get('highway')
         if not h or h in ('construction','proposed','abandoned','raceway','platform'): return
         kind=2 if h.startswith(('primary','secondary','trunk','motorway')) else 1 if h in ('tertiary','residential','unclassified') else 0
+        if h.startswith('motorway') or o.tags.get('access') in ('private','no') or o.tags.get('foot') in ('no','private'):
+            kind|=128
         kind|=flags(o.tags)
         last=None
         labeled=False

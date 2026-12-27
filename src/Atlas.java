@@ -6,7 +6,7 @@ import java.util.*;
 class Atlas extends View {
     Main m; Graph g;
     float dp,scale;int cy=33694000,cx=73064000;
-    int[] route;
+    Graph.Walk route;
     int[] start,dest;
     ArrayList<int[]> trail=new ArrayList<>(),pins=new ArrayList<>();
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -47,8 +47,8 @@ class Atlas extends View {
     }
     void fit(){
         int l=Integer.MAX_VALUE,r=Integer.MIN_VALUE,t=l,b=r;
-        for(int i:route){l=Math.min(l,g.x[i]);r=Math.max(r,g.x[i]);t=Math.min(t,g.y[i]);b=Math.max(b,g.y[i]);}
-        for(int[] v:new int[][]{start,dest}){
+        for(int i:route.via){l=Math.min(l,g.x[i]);r=Math.max(r,g.x[i]);t=Math.min(t,g.y[i]);b=Math.max(b,g.y[i]);}
+        for(int[] v:new int[][]{start,dest,{route.start.y,route.start.x},{route.end.y,route.end.x}}){
             l=Math.min(l,v[1]);r=Math.max(r,v[1]);t=Math.min(t,v[0]);b=Math.max(b,v[0]);
         }
         fitBounds(l,r,t,b);
@@ -96,8 +96,15 @@ class Atlas extends View {
             if(labels.size()>32)break;
         }
         p.setStrokeWidth(4*dp);p.setColor(0xff7657db);
-        if(route!=null)for(int j=1;j<route.length;j++){
-            int a=route[j-1],b=route[j];c.drawLine(X(g.x[a]),Y(g.y[a]),X(g.x[b]),Y(g.y[b]),p);
+        if(route!=null){
+            float x=X(route.start.x),y=Y(route.start.y);
+            for(int i:route.via){
+                c.drawLine(x,y,X(g.x[i]),Y(g.y[i]),p);
+                x=X(g.x[i]);y=Y(g.y[i]);
+            }
+            c.drawLine(x,y,X(route.end.x),Y(route.end.y),p);
+            c.drawCircle(X(route.start.x),Y(route.start.y),4*dp,p);
+            c.drawCircle(X(route.end.x),Y(route.end.y),4*dp,p);
         }
         p.setColor(0xff008272);int[] prev=null;
         for(int[] v:trail){

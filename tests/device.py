@@ -1,5 +1,8 @@
 """Only for a fresh disposable Android emulator. All fixes are synthetic."""
 from pathlib import Path
+import uiautomator2 as u2
+from PIL import Image, ImageChops
+import io
 import re,subprocess,time,xml.etree.ElementTree as ET,traceback
 out=Path('evidence')
 out.mkdir(exist_ok=True)
@@ -17,8 +20,7 @@ def image(s):
     return b
 def tap(x,y):shell('input','tap',int(x),int(y));time.sleep(.5)
 def ui():
-    shell('uiautomator','dump','/sdcard/window.xml')
-    return [n.attrib for n in ET.fromstring(shell('cat','/sdcard/window.xml')).iter('node')]
+    return [n.attrib for n in ET.fromstring(device.dump_hierarchy()).iter('node')]
 def find(text,click=True):
     for _ in range(3):
         nodes=ui()
@@ -33,17 +35,21 @@ def launch():
     shell('am','start','-W','-n',pkg+'/.Main');time.sleep(4)
     find('Tap map',False)
 def run():
+    global device
     log(adb('install','Trackify.apk').decode())
+    device=u2.connect(adb('get-serialno').decode().strip())
+    assert 'android.permission.INTERNET' not in shell('dumpsys','package',pkg)
+    log('App has no network permission')
     launch()
     find('Start tracking');find('Cancel');find('Tracking off',False)
     log('Opt-in cancel OK')
     failures=[]
-    for test in [tracking,mapping]:
+    for test in [tracking,mapping,search]:
         try:test()
         except Exception:
             log(traceback.format_exc());image(test.__name__+'Failure')
             failures.append(test.__name__)
-            shell('am','force-stop',pkg)
+            shell('input','keyevent','WAKEUP');shell('wm','dismiss-keyguard');shell('am','force-stop',pkg)
     assert not failures,failures
 def mapping():
     shell('am','force-stop',pkg);launch()
@@ -61,24 +67,52 @@ def mapping():
         find('Choose destination',False)
         tap(w*.42,h*.52);find('Route here')
         time.sleep(2);banner=find('×',False)
+        assert 'Walk preview' in banner or 'No connected walking route' in banner
+        log(city+' '+banner);image(city+'Walking');find('×')
+        find('My pins');find('Test'+str(i));find('Set start')
+        find('Choose destination',False)
+        tap(w*.42,h*.52);find('Measure road distance')
+        time.sleep(2);banner=find('×',False)
         if 'km' not in banner:missing.append(city)
         log(city+' '+banner);image(city+'Route');find('×')
     shell('am','force-stop',pkg);launch();find('My pins');find('Test0');find('Show on map')
     log('Saved pins survive relaunch')
+    find('My pins');find('Test0');find('Delete pin')
+    shell('am','force-stop',pkg);launch();find('My pins');find('Test1',False)
+    assert not any(n['text']=='Test0' for n in ui())
+    log('Deletion survives relaunch')
     assert not missing,missing
+def search():
+    shell('am','force-stop',pkg);launch()
+    find('Explore');find('Search offline places');shell('input','text','Taxila');find('OK')
+    find('Matches',False);image('matches');find('Taxila');find('Set start');find('Choose destination',False)
+    log('Offline text search selected Taxila result')
+    before=image('beforePinch')
+    w,h=device.window_size()
+    device().gesture((.43,.5),(.57,.5),(.22,.5),(.78,.5),steps=55)
+    after=image('afterPinch')
+    def crop(data):
+        return Image.open(io.BytesIO(data)).convert('RGB').crop((w//5,h//3,3*w//4,2*h//3))
+    assert ImageChops.difference(crop(before),crop(after)).getbbox()
+    log('Two-finger spread changed map pixels')
 def tracking():
     for perm in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','POST_NOTIFICATIONS','ACTIVITY_RECOGNITION']:
         shell('pm','grant',pkg,'android.permission.'+perm)
     adb('emu','geo','fix',73.047,33.598)
     launch();find('Start tracking');find('Continue');find('Stop tracking',False)
-    for x in [73.047,73.048,73.049]:
+    shell('input','keyevent','SLEEP');time.sleep(2)
+    assert 'mWakefulness=Asleep' in shell('dumpsys','power')
+    for x in [73.047,73.048,73.049,73.050]:
         adb('emu','geo','fix',x,33.598);time.sleep(11)
+    assert 'mWakefulness=Asleep' in shell('dumpsys','power')
+    shell('input','keyevent','WAKEUP');shell('wm','dismiss-keyguard');time.sleep(2)
     image('tracking')
     find('Stop tracking');time.sleep(3);find('Tracking off',False)
     shell('am','force-stop',pkg);launch();find('Insights')
     totals=find('fixes',False);log(totals);image('daily')
     assert int(re.search(r'(\d+) fixes',totals).group(1))>=2
-    shell('input','keyevent','BACK')
+    log('Screen-off fixes persisted')
+    shell('input','keyevent','BACK');time.sleep(1)
     find('Start tracking');find('Continue');time.sleep(3)
     shell('cmd','statusbar','expand-notifications');time.sleep(2)
     image('notification')

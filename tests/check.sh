@@ -14,6 +14,9 @@ grep 'allowBackup.*0x0$' out/tree.txt
 grep 'foregroundServiceType.*0x8$' out/tree.txt
 mkdir -p out/tests
 if [ -n "${ECJ:-}" ]; then compiler=(java -jar "$ECJ" -17 -proc:none); else compiler=(javac); fi
-"${compiler[@]}" -d out/tests src/Graph.java src/Stats.java tests/Verify.java
+"${compiler[@]}" -d out/tests src/Graph.java src/Stats.java tests/Verify.java tests/Walking.java tests/Probe.java
 java -Xmx128m -cp out/tests app.trackify.local.Verify
 python3 tests/storage.py
+PYTHONPATH=. python3 tests/permissions.py
+java -cp out/tests app.trackify.local.Walking
+java -Xmx128m -cp out/tests app.trackify.local.Probe

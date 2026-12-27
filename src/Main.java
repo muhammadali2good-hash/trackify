@@ -177,22 +177,22 @@ public class Main extends Activity {
         if(names.isEmpty()){toast("Tap the map to save a pin");return;}
         choose("My pins",names.toArray(new String[0]),i->{
             int[] p=coords.get(i);map.focus(p[0],p[1]);
-            choose(names.get(i),new String[]{"Show on map","Set start","Route here","Delete pin"},k->{
-                if(k==1)start(p);if(k==2)route(p);
-                if(k==3){db.getWritableDatabase().delete("pins","rowid=?",new String[]{""+p[2]});revision=-1;refresh();}
+            choose(names.get(i),new String[]{"Show on map","Set start","Route here • Walking preview","Measure road distance","Delete pin"},k->{
+                if(k==1)start(p);if(k==2||k==3)route(p,k==2);
+                if(k==4){db.getWritableDatabase().delete("pins","rowid=?",new String[]{""+p[2]});revision=-1;refresh();}
             });
         });
     }
     void pick(int y,int x){
         int[] p={y,x};
-        choose(String.format(Locale.US,"%.5f, %.5f",y/1e6,x/1e6),new String[]{"Save pin","Set start","Route here","Clear route"},i->{
+        choose(String.format(Locale.US,"%.5f, %.5f",y/1e6,x/1e6),new String[]{"Save pin","Set start","Route here • Walking preview","Measure road distance","Clear route"},i->{
             if(i==0)input("Name this pin",s->{db.getWritableDatabase().execSQL("INSERT INTO pins VALUES(?,?,?)",new Object[]{s,y,x});revision=-1;refresh();});
-            if(i==1)start(p);if(i==2)route(p);if(i==3)clearRoute();
+            if(i==1)start(p);if(i==2||i==3)route(p,i==2);if(i==4)clearRoute();
         });
     }
-    void clearRoute(){generation++;map.start=map.dest=map.route=null;map.invalidate();routeInfo.setText("Tap map to pin or route");}
+    void clearRoute(){generation++;map.start=map.dest=null;map.route=null;map.invalidate();routeInfo.setText("Tap map to pin or route");}
     void start(int[] p){clearRoute();map.start=p;routeInfo.setText("Choose destination  ×");}
-    void route(int[] p){
+    void route(int[] p,boolean foot){
         if(map.g==null){toast("Map unavailable");return;}
         if(map.start==null){
             if(map.trail.isEmpty()){toast("Set a start point first");return;}
@@ -200,17 +200,12 @@ public class Main extends Activity {
         }
         int[] s=map.start;int token=++generation;map.dest=p;map.route=null;map.invalidate();routeInfo.setText("Finding path…  ×");
         worker.execute(()->{
-            Graph g=graph;int[] path=g.route(g.snap(s[0],s[1]),g.snap(p[0],p[1]));
-            double sum=0;
-            if(path!=null)for(int i=1;i<path.length;i++){
-                int a=path[i-1],b=path[i];sum+=Graph.metres(g.y[a],g.x[a],g.y[b],g.x[b]);
-            }
+            Graph.Walk path=graph.plan(s[0],s[1],p[0],p[1],foot);
+            double sum=path==null?0:path.length;
             boolean detour=sum>Math.max(2000,4*Graph.metres(s[0],s[1],p[0],p[1]));
-            String message=path==null?"No connected road within 500 m  ×":
-                String.format(Locale.US,"%s • %.2f km  ×\nRoad offsets %d m / %d m • Check access",
-                detour?"Long detour":"Estimate",sum/1000,
-                Math.round(Graph.metres(s[0],s[1],g.y[path[0]],g.x[path[0]])),
-                Math.round(Graph.metres(p[0],p[1],g.y[path[path.length-1]],g.x[path[path.length-1]])));
+            String message=path==null?(foot?"No connected walking route  ×":"No connected roads nearby  ×"):
+                String.format(Locale.US,"%s • %s%.2f km  ×\nOffsets %d m / %d m • %s",foot?"Walk preview":"Road distance",
+                detour?"Long detour • ":"",sum/1000,Math.round(path.start.offset),Math.round(path.end.offset),foot?"Check access":"No navigation");
             runOnUiThread(()->{if(token==generation){map.route=path;if(path!=null)map.fit();routeInfo.setText(message);}});
         });
     }
