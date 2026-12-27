@@ -1,0 +1,34 @@
+Performing Streamed Install
+Success
+
+App has no network permission
+Opt-in cancel OK
+2026-12-27
+0.28 km  •  0 steps  •  3 fixes
+Screen-off fixes persisted
+Notification stop OK
+Precise permission denied stays off
+Rawalpindi Walk preview • 0.35 km  ×
+Offsets 28 m / 39 m • Check access
+Rawalpindi Road distance • 0.41 km  ×
+Offsets 28 m / 18 m • No navigation
+Islamabad Walk preview • Long detour • 3.07 km  ×
+Offsets 110 m / 127 m • Check access
+Islamabad Road distance • 1.06 km  ×
+Offsets 8 m / 3 m • No navigation
+Taxila Walk preview • 0.35 km  ×
+Offsets 0 m / 4 m • Check access
+Taxila Road distance • 0.35 km  ×
+Offsets 0 m / 4 m • No navigation
+Wah Walk preview • 0.30 km  ×
+Offsets 84 m / 5 m • Check access
+Wah Road distance • 0.30 km  ×
+Offsets 84 m / 5 m • No navigation
+Wah Cantt Walk preview • 0.38 km  ×
+Offsets 5 m / 31 m • Check access
+Wah Cantt Road distance • 0.38 km  ×
+Offsets 5 m / 31 m • No navigation
+Saved pins survive relaunch
+Deletion survives relaunch
+Offline text search selected Taxila result
+Two-finger spread changed map pixels
