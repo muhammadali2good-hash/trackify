@@ -56,7 +56,7 @@ def run():
 def mapping():
     shell('am','force-stop',pkg);launch()
     w,h=map(int,re.findall(r'\d+',shell('wm','size'))[-2:])
-    missing=[]
+    missing=[];edited=False
     for i,city in enumerate(['Rawalpindi','Islamabad','Taxila','Wah','Wah Cantt']):
         find('Explore');find(city)
         original=image(city)
@@ -68,11 +68,17 @@ def mapping():
         find('My pins');find('Test'+str(i));find('Set start')
         find('Choose destination',False)
         tap(w*.42,h*.52);find('Route here')
-        time.sleep(2);banner=find('• Steps',False)
-        assert 'Walk preview' in banner or 'No connected walking route' in banner
+        time.sleep(2)
+        if any('No connected walking route' in n['text'] for n in ui()):
+            image(city+'Disconnected');find('No connected walking route')
+            find('Change destination');find('Choose destination',False)
+            log(city+' disconnected walking warning and endpoint recovery OK')
+            tap(w*.54,h*.49);find('Route here');time.sleep(2)
+        banner=find('• Steps',False)
+        assert 'Walk preview' in banner
         log(city+' '+banner);image(city+'Walking');find('• Steps')
         find('Start gap',False);image(city+'Sections')
-        if i==0:
+        if not edited:
             find('from start');image('sectionFocus')
             find('• Steps');find('Recenter');image('recenter')
             find('• Steps');find('Edit');find('Swap endpoints');time.sleep(2)
@@ -81,6 +87,7 @@ def mapping():
             find('• Steps');find('Edit');find('Change start');find('Tap map • Set start',False)
             tap(w*.55,h*.53);find('Set start');time.sleep(2);find('• Steps')
             log('Section focus, recenter, swap, destination and start edits OK')
+            edited=True
         find('Clear')
         find('My pins');find('Test'+str(i));find('Set start')
         find('Choose destination',False)

@@ -217,7 +217,7 @@ public class Main extends Activity {
             });return;
         }
         if(map.route==null){
-            choose(summary,new String[]{"Show start","Show destination","Change destination","Clear route"},i->{
+            choose("Route options",new String[]{"Show start","Show destination","Change destination","Clear route"},i->{
                 if(i==0)map.focus(map.start[0],map.start[1]);
                 if(i==1)map.focus(map.dest[0],map.dest[1]);
                 if(i==2)start(map.start);if(i==3)clearRoute();
@@ -227,7 +227,9 @@ public class Main extends Activity {
         rows[0]="Start gap  •  "+Preview.distance(map.route.start.offset);
         for(int i=0;i<legs.size();i++)rows[i+1]=(i+1)+".  "+legs.get(i).label();
         rows[rows.length-1]="Destination gap  •  "+Preview.distance(map.route.end.offset);
-        new AlertDialog.Builder(this).setTitle(summary+"\nMap shape only. Gaps excluded.")
+        TextView heading=label(summary+"\nMap shape only. Gaps excluded.",15,Color.BLACK);
+        heading.setPadding(dp(10),dp(18),dp(10),dp(6));
+        new AlertDialog.Builder(this).setCustomTitle(heading)
             .setItems(rows,(d,i)->{
                 if(i==0)map.highlight=map.start;
                 else if(i==rows.length-1)map.highlight=map.dest;
