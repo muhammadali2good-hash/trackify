@@ -1,0 +1,21 @@
+name: Regional OSM extract
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install osmium==4.4.0
+          curl -fSL --retry 2 https://download.geofabrik.de/asia/pakistan-latest.osm.pbf -o pakistan.pbf
+          sha256sum pakistan.pbf
+          mkdir -p assets
+          python import_map.py pakistan.pbf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional
+          path: assets/region.gz
