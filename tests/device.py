@@ -45,7 +45,9 @@ def run():
     log('Opt-in cancel OK')
     failures=[]
     for test in [tracking,mapping,search]:
-        try:test()
+        try:
+            shell('cmd','statusbar','collapse')
+            test()
         except Exception:
             log(traceback.format_exc());image(test.__name__+'Failure')
             failures.append(test.__name__)
@@ -117,9 +119,10 @@ def tracking():
     shell('cmd','statusbar','expand-notifications');time.sleep(2)
     image('notification')
     if not any(n['text'].lower()=='stop' for n in ui()):
-        for n in ui():
-            if 'expand' in n.get('content-desc','').lower():
-                x,y,r,b=map(int,re.findall(r'\d+',n['bounds']));tap((x+r)/2,(y+b)/2);break
+        title=next(n for n in ui() if 'Trackify • Tracking on' in n['text'])
+        _,y,_,b=map(int,re.findall(r'\d+',title['bounds']))
+        tap(device.window_size()[0]*.887,(y+b)/2)
+        image('expanded')
     find('Stop')
     shell('cmd','statusbar','collapse');time.sleep(3)
     find('Tracking off',False);log('Notification stop OK')
