@@ -1,0 +1,16 @@
+Performing Streamed Install
+Success
+
+Opt-in cancel OK
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 82, in <module>
+    try:run()
+        ~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 51, in run
+    tap(w*.62,h*.54);find('Route here')
+                     ~~~~^^^^^^^^^^^^^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 31, in find
+    raise AssertionError((text,[n['text'] for n in nodes]))
+AssertionError: ('Route here', ['', '', '', '', '', 'Trackify', 'Start tracking', '0.00 km    •    0 steps', 'Today   /   Tracking off', '', '', 'Tap map to pin or route', '', '+', '−', '◎', '© OpenStreetMap contributors  •  ODbL', '', 'Explore', 'My pins', 'Insights', '', ''])
+
+
