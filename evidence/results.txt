@@ -1,0 +1,57 @@
+Performing Streamed Install
+Success
+
+App has no network permission
+Opt-in cancel OK
+2026-12-27
+0.28 km  •  0 steps  •  4 fixes
+Screen-off fixes persisted
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 48, in run
+    try:test()
+        ~~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 123, in tracking
+    find('Stop')
+    ~~~~^^^^^^^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 33, in find
+    raise AssertionError((text,[n['text'] for n in nodes]))
+AssertionError: ('Stop', ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '7:44', 'Sun, Dec 27', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '100%', '', '', 'On', '', '', '', '', 'Internet', '', '', 'On', '', '', '', 'Bluetooth', 'Off', '', '', '', 'Flashlight', 'Off', '', '', '', 'Do Not Disturb', '', '', '', '', '', '', '', '', '', 'Android System', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Configure physical keyboard', '', '', 'Tap to select language and layout', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Serial console enabled', '', '', 'Performance is impacted. To disable, check bootloader.', '', '', '', '', '', '', '', '', 'Silent', '', '', '', '', '', '', '', '', '', '', 'Trackify • Tracking on', '', '', 'Saving location on this phone', '', '', '', '', '', '', '', 'Manage', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''])
+
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 48, in run
+    try:test()
+        ~~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 55, in mapping
+    shell('am','force-stop',pkg);launch()
+                                 ~~~~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 36, in launch
+    find('Tap map',False)
+    ~~~~^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 33, in find
+    raise AssertionError((text,[n['text'] for n in nodes]))
+AssertionError: ('Tap map', ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '7:45', 'Sun, Dec 27', '', '', '', '', '', '', '', '', '', '', '', '', '', '100%', '', '', 'On', '', '', '', '', 'Internet', '', '', 'On', '', '', '', 'Bluetooth', 'Off', '', '', '', 'Flashlight', 'Off', '', '', '', 'Do Not Disturb', '', '', '', '', '', '', '', '', '', 'Android System', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Configure physical keyboard', '', '', 'Tap to select language and layout', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Serial console enabled', '', '', 'Performance is impacted. To disable, check bootloader.', '', '', '', '', '', '', '', 'Manage', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''])
+
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 48, in run
+    try:test()
+        ~~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 86, in search
+    shell('am','force-stop',pkg);launch()
+                                 ~~~~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 36, in launch
+    find('Tap map',False)
+    ~~~~^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 33, in find
+    raise AssertionError((text,[n['text'] for n in nodes]))
+AssertionError: ('Tap map', ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '7:45', 'Sun, Dec 27', '', '', '', '', '', '', '', '', '', '', '', '', '', '100%', '', '', 'On', '', '', '', '', 'Internet', '', '', 'On', '', '', '', 'Bluetooth', 'Off', '', '', '', 'Flashlight', 'Off', '', '', '', 'Do Not Disturb', '', '', '', '', '', '', '', '', '', 'Android System', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Configure physical keyboard', '', '', 'Tap to select language and layout', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Serial console enabled', '', '', 'Performance is impacted. To disable, check bootloader.', '', '', '', '', '', '', '', 'Manage', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''])
+
+Traceback (most recent call last):
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 132, in <module>
+    try:run()
+        ~~~^^
+  File "/home/runner/work/trackify/trackify/tests/device.py", line 53, in run
+    assert not failures,failures
+           ^^^^^^^^^^^^
+AssertionError: ['tracking', 'mapping', 'search']
+
+
